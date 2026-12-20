@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from time import monotonic
 from uuid import uuid4
 
-from . import Unsafe
+from . import Unsafe, audit
 from .plan import Plan, keys, match, q
 from .policy import build, has_data
 
@@ -17,6 +17,7 @@ def initialize(db):
                 notice text, due text, plan_hash text UNIQUE
             )
         """)
+        audit.install(db)
 
 
 def begin(db):
@@ -55,6 +56,7 @@ class Result:
     plan: Plan
     after: dict[str, int]
     changed: dict[str, int]
+    proof: tuple[int, str] | None = None
 
 
 def apply(db, plan, rules):
@@ -120,4 +122,5 @@ def execute(db, policy, subject, confirmation):
             raise Unsafe("Plan changed or blocked. Review a fresh dry run before confirming.")
         result = apply(db, plan, policy["tables"])
         db.execute("UPDATE erasure_meta.requests SET executed=clock_timestamp() WHERE id=%s", (request,))
+        result.proof = audit.append(db, request, result, policy["tables"])
     return result
