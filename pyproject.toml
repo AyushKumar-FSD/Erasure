@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "erasure-pg"
+version = "0.1.0"
+description = "Plan and verify subject erasure in PostgreSQL"
+requires-python = ">=3.11"
+dependencies = ["psycopg[binary]>=3.2,<4"]
+
+[project.optional-dependencies]
+test = ["hypothesis>=6", "pytest>=8"]
+demo = ["pgserver==0.1.4"]
+
+[tool.setuptools]
+packages = ["erasure"]
+
+[tool.setuptools.package-data]
+erasure = ["*.html"]
