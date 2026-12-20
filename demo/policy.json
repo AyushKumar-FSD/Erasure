@@ -1,0 +1,19 @@
+{
+  "schema": "wallet",
+  "root": "customers",
+  "timing": {"notice_hours": 48, "minimum_log_days": 366},
+  "tables": {
+    "customers": {"action": "anonymize", "columns": ["display_name", "email", "phone"]},
+    "kyc_checks": {"action": "delete"},
+    "accounts": {"action": "anonymize", "columns": ["nickname"]},
+    "cards": {"action": "delete"},
+    "payments": {"action": "anonymize", "columns": ["memo"]},
+    "journal": {"action": "retain", "reason": "Synthetic statutory accounting hold, FIN-07", "until": "2033-04-01"},
+    "invoices": {"action": "retain", "reason": "Synthetic tax records hold, TAX-04", "until": "2031-04-01"},
+    "tickets": {"action": "delete"},
+    "messages": {"action": "delete"},
+    "sessions": {"action": "delete"},
+    "processing_log": {"action": "delete", "processed_at": "processed_at"},
+    "preferences": {"action": "skip"}
+  }
+}
