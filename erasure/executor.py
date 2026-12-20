@@ -59,15 +59,26 @@ class Result:
     proof: tuple[int, str] | None = None
 
 
-def apply(db, plan, rules):
+def _apply(db, plan, rules):
     after, changed = dict(plan.counts), dict.fromkeys(plan.counts, 0)
     db.execute("SET CONSTRAINTS ALL DEFERRED")
     deadline = monotonic() + 15
+
+    def limit_statement():
+        remaining = int((deadline - monotonic()) * 1000)
+        if remaining <= 0:
+            raise Unsafe("Write budget exceeded. Review FK indexes and re-plan.")
+        db.execute(f"SET LOCAL statement_timeout = {remaining}")
+
     for name, count in plan.counts.items():
         if not count:
             continue
+        limit_statement()
         table = plan.graph.tables[name]
         target = q(plan.graph.schema, name)
+        if plan.changes[name]:
+            # Keep trigger and constraint DDL out of the write window. Ordinary DML can continue.
+            db.execute(f"LOCK TABLE {target} IN ROW EXCLUSIVE MODE NOWAIT")
         locked = db.execute(f"SELECT count(*) FROM (SELECT 1 FROM {target} t JOIN "
                             f"{keys(table)} k ON {match(table)} FOR UPDATE OF t NOWAIT) s").fetchone()[0]
         if locked != count:
@@ -75,10 +86,7 @@ def apply(db, plan, rules):
     for name in plan.order:
         if not plan.changes[name]:
             continue
-        remaining = int((deadline - monotonic()) * 1000)
-        if remaining <= 0:
-            raise Unsafe("Write budget exceeded. Review FK indexes and re-plan.")
-        db.execute(f"SET LOCAL statement_timeout = {remaining}")
+        limit_statement()
         table = plan.graph.tables[name]
         target = q(plan.graph.schema, name)
         rule = rules[name]
@@ -93,6 +101,7 @@ def apply(db, plan, rules):
             raise Unsafe(f"{name} affected count differs from plan. Inspect the schema and re-plan.")
     db.execute("SET CONSTRAINTS ALL IMMEDIATE")
     for name, count in plan.counts.items():
+        limit_statement()
         table = plan.graph.tables[name]
         rule = rules[name]
         masked = has_data(rule) if rule["action"] == "anonymize" else "false"
@@ -103,6 +112,7 @@ def apply(db, plan, rules):
         expected = 0 if rule["action"] == "delete" else count
         if after[name] != expected or residue:
             raise Unsafe(f"{name} failed the postcondition. Inspect the policy and re-plan.")
+    limit_statement()
     return Result(plan, after, changed)
 
 
@@ -120,7 +130,8 @@ def execute(db, policy, subject, confirmation):
         plan = build(db, policy, subject, str(request), notice, due)
         if plan.blockers or plan.hash != confirmation:
             raise Unsafe("Plan changed or blocked. Review a fresh dry run before confirming.")
-        result = apply(db, plan, policy["tables"])
+        head = audit.verify(db)
+        result = _apply(db, plan, policy["tables"])
         db.execute("UPDATE erasure_meta.requests SET executed=clock_timestamp() WHERE id=%s", (request,))
-        result.proof = audit.append(db, request, result, policy["tables"])
+        result.proof = audit.append(db, request, result, policy["tables"], head)
     return result

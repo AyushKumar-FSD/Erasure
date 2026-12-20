@@ -9,7 +9,7 @@ import psycopg
 
 from . import Unsafe, audit
 from .executor import dry_run, execute, initialize
-from .policy import load
+from .policy import load, validate
 from .report import write
 from .scan import scan
 
@@ -124,6 +124,7 @@ def main():
                 raise Unsafe("Pass --policy with the path to a reviewed JSON policy.")
             policy = load(path)
             if args.command == "scan":
+                validate(policy)
                 residues(db, policy["schema"])
                 return 0
             subject = args.key or json.loads(getpass("Primary key as a JSON array of strings (hidden): "))

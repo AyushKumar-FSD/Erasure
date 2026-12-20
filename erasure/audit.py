@@ -38,9 +38,10 @@ def verify(db, anchor=None):
     return last, tip
 
 
-def append(db, request, result, rules):
-    db.execute("SELECT seq FROM erasure_meta.head FOR UPDATE NOWAIT")
-    last, previous = verify(db)
+def append(db, request, result, rules, head):
+    if db.execute("SELECT seq, hash FROM erasure_meta.head FOR UPDATE NOWAIT").fetchone() != head:
+        raise Unsafe("Another proof was written. Review a fresh plan.")
+    last, previous = head
     seq = last + 1
     # Store numeric relation IDs, never keys, column contents, policy prose or plan inputs.
     payload = {

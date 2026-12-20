@@ -104,7 +104,7 @@ def build(db, policy, subject, request, notice=None, due=None):
         if count and action in ("delete", "anonymize"):
             if action == "delete":
                 plan.changes[name] = count
-            elif not plan.blockers:
+            elif all(col in table.columns for col in rule["columns"]):
                 plan.changes[name] = db.execute(
                     f"SELECT count(*) FROM {q(graph.schema, name)} t JOIN {keys(table)} k "
                     f"ON {match(table)} WHERE {has_data(rule)}").fetchone()[0]

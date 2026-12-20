@@ -1,4 +1,6 @@
+import psycopg
 import pytest
+from psycopg import sql
 
 from erasure import Unsafe
 from erasure.executor import dry_run, execute, initialize
@@ -67,3 +69,31 @@ def test_mid_write_count_mismatch_rolls_back(db, ready, monkeypatch):
         execute(db, ready, [1], plan.hash)
     assert db.execute("SELECT count(*) FROM notes").fetchone() == (2,)
     assert db.execute("SELECT mail FROM person WHERE id=1").fetchone()[0] is not None
+
+
+def test_policy_change_and_competing_lock(db, dsn, ready):
+    plan = dry_run(db, ready, [1], verified=True)
+    ready["tables"]["notes"]["action"] = "skip"
+    with pytest.raises(Unsafe, match="changed"):
+        execute(db, ready, [1], plan.hash)
+    ready["tables"]["notes"]["action"] = "delete"
+    with psycopg.connect(dsn) as other:
+        other.execute(sql.SQL("SELECT FROM {} WHERE id=1 FOR UPDATE").format(
+            sql.Identifier(ready["schema"], "person")))
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            execute(db, ready, [1], plan.hash)
+    assert db.execute("SELECT count(*) FROM notes").fetchone() == (2,)
+    assert execute(db, ready, [1], plan.hash).changed == plan.changes
+
+
+def test_proof_write_failure_aborts_erasure(db, ready):
+    plan = dry_run(db, ready, [1], verified=True)
+    db.execute("ALTER TABLE erasure_meta.proof ADD CONSTRAINT reject_entry CHECK(false) NOT VALID")
+    try:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            execute(db, ready, [1], plan.hash)
+    finally:
+        db.execute("ALTER TABLE erasure_meta.proof DROP CONSTRAINT reject_entry")
+    assert db.execute("SELECT count(*) FROM notes").fetchone() == (2,)
+    assert db.execute("SELECT executed FROM erasure_meta.requests WHERE plan_hash=%s",
+                      (plan.hash,)).fetchone() == (None,)
