@@ -59,3 +59,31 @@ def test_cascade_and_trigger(db, policy):
     with db.transaction():
         reasons = " ".join(build(db, policy, [1], "r").blockers)
         assert "CASCADE" in reasons and "triggers" in reasons
+
+
+def test_immediate_cycle_and_external_reference(db, policy):
+    db.execute("""
+        INSERT INTO logs VALUES(1,1,now());
+        ALTER TABLE person ADD COLUMN last_log int REFERENCES logs;
+        UPDATE person SET last_log=1;
+    """)
+    policy["tables"]["logs"] = {"action": "delete"}
+    with db.transaction():
+        assert "cycle" in build(db, policy, [1], "r").blockers[0]
+    with db.transaction():
+        db.execute("CREATE TABLE public.external_link(id int PRIMARY KEY REFERENCES person)")
+        reasons = build(db, policy, [1], "r").blockers
+        assert any("crosses schemas" in message for message in reasons)
+        db.execute("DROP TABLE public.external_link")
+
+
+def test_self_link_to_another_subject_blocks_run(db, policy):
+    db.execute("""
+        ALTER TABLE person ADD COLUMN referrer int REFERENCES person;
+        INSERT INTO person VALUES(2,NULL,1);
+    """)
+    policy["tables"]["logs"] = {"action": "delete"}
+    with db.transaction():
+        plan = build(db, policy, [1], "r")
+        assert plan.counts["person"] == 2
+        assert "another root" in plan.blockers[0]
