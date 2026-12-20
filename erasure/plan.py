@@ -80,6 +80,7 @@ def closure(db, graph, root, values):
 class Plan:
     graph: Graph
     counts: dict[str, int]
+    changes: dict[str, int]
     fingerprint: str
     blockers: list[str]
     order: list[str]
@@ -107,4 +108,4 @@ def discover(db, schema, root, values, context):
     for edge in graph.edges:
         if edge.external and edge.parent in counts:
             blockers.append(f"{edge.name} crosses schemas. Review external dependents.")
-    return Plan(graph, counts, digest([root, values, stamps, context]), blockers, [])
+    return Plan(graph, counts, {}, digest([root, values, stamps, context]), blockers, [])

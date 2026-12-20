@@ -60,6 +60,10 @@ def timestamp(value):
     raise Unsafe("Use an ISO timestamp with a timezone for both notice and inactivity deadline.")
 
 
+def has_data(rule):
+    return " OR ".join(f"{q('t', col)} IS NOT NULL" for col in rule["columns"])
+
+
 def build(db, policy, subject, request, notice=None, due=None):
     validate(policy)
     rules = policy["tables"]
@@ -75,6 +79,7 @@ def build(db, policy, subject, request, notice=None, due=None):
             block(f"Inactivity deadline must have passed with at least {hours} hours of notice.")
     dependencies = {}
     for name, count in plan.counts.items():
+        plan.changes[name] = 0
         rule = rules.get(name)
         if not rule:
             block(f"{name} has no policy. Classify it before execution.")
@@ -97,6 +102,12 @@ def build(db, policy, subject, request, notice=None, due=None):
                               f"{q('t', col)} > %s LIMIT 1", (cutoff,)).fetchone() is not None:
                     block(f"{name} has undated or unexpired records. Respect minimum log retention.")
         if count and action in ("delete", "anonymize"):
+            if action == "delete":
+                plan.changes[name] = count
+            elif not plan.blockers:
+                plan.changes[name] = db.execute(
+                    f"SELECT count(*) FROM {q(graph.schema, name)} t JOIN {keys(table)} k "
+                    f"ON {match(table)} WHERE {has_data(rule)}").fetchone()[0]
             dependencies[name] = set()
             if table.triggers:
                 block(f"{name} has enabled triggers ({', '.join(table.triggers)}). Review side effects.")
