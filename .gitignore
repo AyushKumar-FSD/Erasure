@@ -7,5 +7,6 @@ __pycache__/
 .env
 *.html
 !erasure/*.html
+!demo/dashboard/index.html
 *.log
 .tools/

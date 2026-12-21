@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Erasure · Wallet demo</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="preload" href="/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside id="rail">
+    <a class="brand" href="#planner" aria-label="Erasure home">
+      <svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+        <path d="M5 3h26l-5 7H0zM5 13h19l-5 7H0zM5 23h12l-5 7H0z"/>
+      </svg>Erasure
+    </a>
+    <button class="icon-only mobile" data-do="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false"></button>
+    <div id="navigation">
+      <nav id="nav" aria-label="Dashboard"></nav>
+      <div class="foot">
+        <button data-do="help" id="help"></button>
+        <button data-do="theme" id="theme"></button>
+        <div class="database" id="database" role="status">Connecting to PostgreSQL…</div>
+      </div>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1">
+    <div id="alert" role="alert" hidden></div>
+    <div id="content" aria-busy="true"><p class="loading">Reading the wallet schema…</p></div>
+    <noscript>Enable JavaScript to use the local dashboard.</noscript>
+  </main>
+  <dialog aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
