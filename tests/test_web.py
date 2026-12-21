@@ -58,3 +58,17 @@ def test_dashboard(dashboard, wallet):
     post("execute", {**customer, "hash": plan_hash}, 409)
     assert not any(t["changed"] for t in post("preview", customer)["record"]["tables"])
     assert wallet.execute("SELECT count(*) FROM wallet.journal").fetchone()[0] == 5
+
+
+def test_only_dashboard_files_are_served(dashboard):
+    for path, expected in [("/", 200), ("/app.js", 200), ("/style.css", 200),
+                           ("/.demo/dsn", 404), ("/../seed.sql", 404), ("/api/execute", 404)]:
+        client = HTTPConnection("127.0.0.1", dashboard, timeout=5)
+        client.request("GET", path)
+        response = client.getresponse()
+        assert response.status == expected
+        assert "frame-ancestors 'none'" in response.getheader("Content-Security-Policy")
+        response.read()
+    client.request("GET", "/", headers={"Host": "other.invalid"})
+    assert client.getresponse().status == 403
+    client.close()

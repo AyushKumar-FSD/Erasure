@@ -1,5 +1,21 @@
 # Two-minute walkthrough
 
+## Browser demo
+
+Double-click **Start Erasure.cmd** on Windows or use the
+[dashboard startup command](README.md#open-the-website). Leave the terminal
+open and show [Erasure](http://127.0.0.1:8765/).
+
+| Time | What to show |
+| --- | --- |
+| 0:00–0:20 | Open **Customers**. Pick 102 or 103 if 101 already has cleared fields. Explain that the preview reads the database and creates no request. |
+| 0:20–0:45 | Select **accounts** to show the two-column key, then **messages** for a self-reference and cycle. Filter the table actions to **Retain** and explain the journal hold. |
+| 0:45–1:10 | Choose **Generate plan**. Attest to the synthetic request and inspect the proposed changes. Download the report. |
+| 1:10–1:35 | Open **Review & execute**. Show how an incorrect hash keeps the button disabled. Stop here to preserve the customer. Only if you intend to change this sample, copy the reviewed hash, paste it and execute. |
+| 1:35–2:00 | Show **Proof log** and **Residue scan**. An unlinked import row demonstrates why a database transaction cannot establish total erasure. Show the existing proof if you skipped execution. |
+
+## CLI alternative
+
 Before presenting, run the first command in the [quick start](README.md).
 Use an untouched synthetic customer. The figures below are for 101 on a fresh
 seed. Open a terminal in the checkout and have the report file ready to open

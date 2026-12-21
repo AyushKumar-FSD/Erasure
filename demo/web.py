@@ -1,9 +1,12 @@
 """Loopback-only dashboard for the synthetic wallet database."""
 from datetime import datetime, timezone
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sys
+import webbrowser
 
 import psycopg
 
@@ -146,10 +149,35 @@ def server(dsn, port=8765):
     return httpd
 
 
-if __name__ == "__main__":
+def main():
+    url = "http://127.0.0.1:8765/"
+    launch = "--open" in sys.argv
+    if launch:
+        # A second double-click should open the existing dashboard without restarting PostgreSQL.
+        client = HTTPConnection("127.0.0.1", 8765, timeout=2)
+        try:
+            client.request("GET", "/")
+            if client.getresponse().read(8192) == (HERE / "dashboard/index.html").read_bytes():
+                webbrowser.open(url)
+                return
+            raise SystemExit("Port 8765 is in use by another app. Close it and try again.")
+        except (ConnectionRefusedError, TimeoutError):
+            pass
+        except (HTTPException, OSError) as exc:
+            raise SystemExit("Cannot open the local dashboard. Check port 8765 and retry.") from exc
+        finally:
+            client.close()
     try:
         with server(prepare()) as httpd:
-            print(f"Erasure dashboard at http://127.0.0.1:{httpd.server_port}/", flush=True)
+            print(f"Erasure dashboard at {url}  (Ctrl+C to stop)", flush=True)
+            if launch:
+                webbrowser.open(url)
             httpd.serve_forever()
     except KeyboardInterrupt:
         pass
+    except (OSError, psycopg.Error) as exc:
+        raise SystemExit(f"Could not start the dashboard. Check PostgreSQL and port 8765 ({type(exc).__name__}).")
+
+
+if __name__ == "__main__":
+    main()

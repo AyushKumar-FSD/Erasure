@@ -10,6 +10,35 @@ This is a learning project. It is not legal advice and does not make anyone
 “DPDP compliant”. Have the ownership model and retention basis reviewed before
 using any erasure tool on real records.
 
+## Open the website
+
+On Windows, double-click **Start Erasure.cmd** in this checkout with
+[uv](https://docs.astral.sh/uv/) installed. Keep its terminal open. On other
+supported systems, run the following from the project directory.
+
+```sh
+uv run --locked --python 3.12 --extra demo --extra test python -m demo.web
+```
+
+Open [the local dashboard](http://127.0.0.1:8765/). It starts the same wallet
+database as the CLI and preserves earlier work. The planner selects the first
+customer whose personal fields are still populated. You can also search by
+name or ID in **Customers**.
+
+1. Select a graph node to see its constraints. Filter **Table actions** to review the policy.
+2. Choose **Generate plan** after verifying the synthetic request. Previewing alone creates no ledger entry.
+3. Save the dry-run report if needed. **Review & execute** requires the complete SHA-256 hash from that plan. Pasting it enables the final button. Choosing **Execute erasure** changes the demo database.
+4. Download the proof report and inspect **Request ledger**, **Proof log** and **Residue scan**. The ledger and proof live in PostgreSQL. The current plan view and downloadable report are kept in the tab until you refresh or switch customers.
+
+The dashboard uses Python's HTTP server on loopback and serves only the bundled
+interface. It accepts same-origin JSON requests for the synthetic wallet.
+It ignores `ERASURE_DSN`. The **Policies** view is read-only. Edit
+[`demo/policy.json`](demo/policy.json) and refresh to review changed rules.
+Use the CLI for other databases or inactivity notices. There is no login.
+Other processes on this computer can reach the demo API. Keep it on a trusted
+computer and never expose this server to the network or connect production data.
+Ctrl+C stops the website. The database has a separate stop command below.
+
 ## Three-command quick start
 
 Run from this checkout with [uv](https://docs.astral.sh/uv/). The first command
@@ -117,6 +146,9 @@ A safe RESTRICT edge contributes an ordering requirement.
 
 ### Design decisions
 
+- The dashboard calls the same planner, execution gate, proof verifier and
+  report renderer as the CLI. HTML, CSS, browser JavaScript and a locally
+  bundled [Inter font](demo/dashboard/LICENSE) need no frontend build service.
 - Python 3.11+ and Psycopg 3 are the runtime. PostgreSQL handles joins,
   constraint checks, SHA-256 row stamps and transactions. Python's standard
   library handles JSON, graph ordering, CLI parsing and HTML assembly.
