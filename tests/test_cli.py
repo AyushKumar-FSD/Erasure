@@ -14,10 +14,8 @@ def report(path):
     return json.loads(re.search(r'id="data">(.*?)</script>', html).group(1))
 
 
-def test_cli_round_trip(dsn, tmp_path):
+def test_cli_round_trip(dsn, tmp_path, wallet):
     policy = Path("demo/policy.json").resolve()
-    with psycopg.connect(dsn) as db:
-        db.execute(Path("demo/seed.sql").read_text(encoding="utf8"))
 
     def run(*args, expected=0):
         result = subprocess.run([sys.executable, "-m", "erasure", *args], capture_output=True,

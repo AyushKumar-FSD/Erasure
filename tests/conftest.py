@@ -20,6 +20,16 @@ def dsn():
 
 
 @pytest.fixture
+def wallet(dsn):
+    with psycopg.connect(dsn, autocommit=True) as db:
+        db.execute(Path("demo/seed.sql").read_text(encoding="utf8"))
+        try:
+            yield db
+        finally:
+            db.execute("DROP SCHEMA wallet CASCADE")
+
+
+@pytest.fixture
 def db(dsn):
     with psycopg.connect(dsn, autocommit=True) as conn:
         schema = sql.Identifier("s_" + uuid4().hex)

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 
-def write(path, plan, policy, result, chain, hits):
+def snapshot(plan, policy, result, chain, hits):
     graph = plan.graph
     tables = []
     for name, table in graph.tables.items():
@@ -14,12 +14,19 @@ def write(path, plan, policy, result, chain, hits):
             "before": plan.counts.get(name), "after": result.after.get(name) if result else None,
             "changed": plan.changes.get(name), "rule": rule,
         })
-    data = {
+    return {
         "schema": graph.schema, "root": policy["root"], "tables": tables,
         "edges": [asdict(e) for e in graph.edges], "blockers": plan.blockers,
         "hash": plan.hash, "executed": bool(result), "proof": result.proof if result else None,
         "chain": chain, "hits": hits, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
+
+
+def render(data):
     template = Path(__file__).with_name("report.html").read_text(encoding="utf8")
     payload = json.dumps(data, allow_nan=False).replace("<", "\\u003c")
-    path.write_text(template.replace("__REPORT_DATA__", payload), encoding="utf8")
+    return template.replace("__REPORT_DATA__", payload)
+
+
+def write(path, plan, policy, result, chain, hits):
+    path.write_text(render(snapshot(plan, policy, result, chain, hits)), encoding="utf8")
