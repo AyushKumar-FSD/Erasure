@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id)
 const dlg = document.querySelector('dialog')
 const icons = {
+  studio:'M3 5h18v14H3z M3 10h18 M9 10v9 M6 7.5h.1',
+  website:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18',
   planner:'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
   customers:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12.5 7.5a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a4 4 0 0 1 0 7.5 M17 14a5 5 0 0 1 5 5v2',
   graph:'M9 2h6v6H9z M2 16h6v6H2z M16 16h6v6h-6z M12 8v4M5 16v-4h14v4',
@@ -32,14 +34,18 @@ const stamp = value => new Date(value).toLocaleString('en-GB',{day:'numeric',mon
 const title = value => value[0].toUpperCase()+value.slice(1)
 const button = (action,text,symbol,cls='') => `<button class="${cls}" data-do="${action}">${icon(symbol)}${text}</button>`
 const small = (action,label,symbol) => `<button class="icon-only" data-do="${action}" title="${label}" aria-label="${label}">${icon(symbol,17)}</button>`
-const pages = {planner:'Erasure planner',customers:'Customers',graph:'Schema graph',policies:'Policies',ledger:'Request ledger',proof:'Proof log',scan:'Residue scan'}
+const pages = {studio:'Demo studio',website:'Customer view',planner:'Erasure planner',customers:'Customers',graph:'Schema graph',policies:'Policies',ledger:'Request ledger',proof:'Proof log',scan:'Residue scan'}
 const actions = ['delete','anonymize','retain','skip']
 const badge = a => actions.includes(a)
   ? `<span class="badge ${a}">${icon(a,14)}${title(a)}</span>` : '<span class="badge unclassified">Unclassified</span>'
 const search = text => `<label class="search">${icon('search',17)}<input type="search" placeholder="${text}" aria-label="${text}"></label>`
 const hashBox = hash => `<div class="hash"><code>${esc(hash)}</code>${small('copy','Copy hash','copy')}</div>`
 let view, data, historyData, residue, busy=false, zoom=1, observer, toastTimer
-const page = () => Object.hasOwn(pages,location.hash.slice(1)) ? location.hash.slice(1) : 'planner'
+function page(){
+  const key=location.hash.slice(1).split('/').at(-1)
+  return Object.hasOwn(pages,key)?key:'studio'
+}
+const routeTo = (key,site=data.schema) => key==='studio'?'#studio':`#${site}/${key}`
 const scoped = () => data.tables.filter(t=>t.before!==null)
 const ruleFor = t => actions.includes(t.rule.action) ? t.rule.action : 'unclassified'
 const sums = () => scoped().reduce((s,t)=>{s[ruleFor(t)]=(s[ruleFor(t)]||0)+t.before;return s}, {})
@@ -47,8 +53,8 @@ const changes = () => scoped().reduce((sum,t)=>sum+t.changed,0)
 const sumRows = () => scoped().reduce((sum,t)=>sum+t.before,0)
 
 $('nav').innerHTML=Object.entries(pages).map(([key,text])=>
-  (key==='planner'?'<h2>Workspace</h2>':key==='ledger'?'<h2>Audit</h2>':'')+
-  `<a href="#${key}">${icon(key,19)}${text}</a>`).join('')
+  (key==='website'?'<h2 id="workspace">Workspace</h2>':key==='ledger'?'<h2>Audit</h2>':'')+
+  `<a data-page="${key}" href="#${key}">${icon(key,19)}${text}</a>`).join('')
 $('help').innerHTML=icon('help',19)+'How it works'
 document.querySelector('[data-do="menu"]').innerHTML=icon('menu',24)
 function theme(dark){
@@ -65,6 +71,7 @@ function toast(text){
   toastTimer=setTimeout(()=>$('toast').hidden=true,3000)
 }
 function modal(name,body){
+  if(!dlg.open) dlg.scrollTop=0
   $('dialog-body').innerHTML=`<div class="modal-head"><h2 id="dialog-title">${esc(name)}</h2>${small('close','Close','close')}</div>${body}<p id="modal-error" role="alert" hidden></p>`
   dlg.showModal()
 }
@@ -75,7 +82,7 @@ function failure(message){
   if(!dlg.open) window.scrollTo(0,0)
 }
 function connection(ok){
-  $('database').innerHTML=`<span class="db-icon">${icon('db',20)}</span><div><strong>Wallet demo</strong><span>${ok?'PostgreSQL '+esc(view.version.split(' ')[0]):'Disconnected'}</span></div><i class="${ok?'online':''}" title="${ok?'Connected':'Offline'}"></i>`
+  $('database').innerHTML=`<span class="db-icon">${icon('db',20)}</span><div><strong>Local demo</strong><span>${ok?'PostgreSQL '+esc(view.version.split(' ')[0]):'Disconnected'}</span></div><i class="${ok?'online':''}" title="${ok?'Connected':'Offline'}"></i>`
 }
 async function request(route,body={}){
   if(busy) return
@@ -85,7 +92,7 @@ async function request(route,body={}){
   const submit=dlg.querySelector('.primary,.danger')
   if(submit) submit.disabled=true
   try{
-    const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:data?.schema||'wallet',...body})})
     const answer=await response.json()
     if(!response.ok){
       if(response.status===503) connection(false)
@@ -97,7 +104,7 @@ async function request(route,body={}){
       view=answer
       data=view.record
       historyData=null
-      if(data.executed) residue={hits:data.hits,at:data.at}
+      residue=data.executed?{hits:data.hits,at:data.at}:null
       if(dlg.open) dlg.close()
     }
     connection(true)
@@ -123,7 +130,7 @@ function planner(){
   if(data.executed){
     controls+=button('download','Download report','download','primary')
     notice=`<div class="notice success"><div><strong>Erasure completed</strong><p>${changes()} rows changed. Proof #${data.proof[0]} verified. ${Object.keys(data.hits).length} tables have format matches across the schema.</p></div>
-      <a href="#scan">Review scan</a>${button('reload','New preview','refresh')}</div>`
+      <a href="${routeTo('scan')}">Review scan</a>${button('reload','New preview','refresh')}</div>`
   }else if(data.hash){
     controls+=button('download','Report','download')
     if(!data.blockers.length && changes()) controls+=button('review','Review & execute','policies','primary')
@@ -134,7 +141,7 @@ function planner(){
     notice='<div class="notice">No further changes are planned for this customer. Retained and skipped records are still listed.</div>'
   }
   if(data.blockers.length) notice+=`<div class="notice warning">${data.blockers.map(esc).join('<br>')}</div>`
-  return heading(data.executed?'Review the committed changes and verified proof.':'Preview the records linked to a customer before erasure.',controls)+notice+
+  return heading(data.executed?'Review the committed changes and verified proof.':'Select a table to compare its current and proposed values.',controls)+notice+
     `<div class="overview">${graphPanel()}${breakdown()}</div>`+tablePanel()
 }
 
@@ -233,12 +240,12 @@ function ruleText(t){
   if(r.action==='retain') return esc(r.reason)+' · until '+esc(r.until)
   if(r.action==='anonymize') return 'Clear '+r.columns.map(c=>`<code>${esc(c)}</code>`).join(', ')
   if(r.action==='skip') return 'Leave matched rows unchanged'
-  if(r.action==='delete') return r.processed_at?'Check age using '+esc(r.processed_at):'Delete matched rows'
+  if(r.action==='delete') return r.processed_at?'Keep logs for at least '+(view.timing.minimum_log_days??366)+' days from '+esc(r.processed_at):'Delete matched rows'
   return 'No rule defined'
 }
 function tablePanel(policy=false){
   const rows=scoped().map(t=>`<tr data-action="${ruleFor(t)}" data-name="${esc(t.name)}">
-    <td><button class="row-link" data-table="${esc(t.name)}">${icon('table',17)}<code>${esc(t.name)}</code></button></td>
+    <td><button class="row-link" data-table="${esc(t.name)}">${icon('table',17)}<code>${esc(t.name)}</code></button><small class="description">${esc(descriptions[t.name])}</small></td>
     <td>${badge(ruleFor(t))}</td>${policy?'':`<td class="numeric">${t.before}</td>`}
     ${!policy&&data.executed?`<td class="numeric">${t.changed}</td><td class="numeric">${t.after}</td>`:''}
     <td>${ruleText(t)}</td><td>${icon('right',16)}</td></tr>`).join('')
@@ -251,19 +258,28 @@ function tablePanel(policy=false){
 }
 function customerList(){
   return `<div class="customer-list">${view.customers.map(c=>`<button data-customer="${c.id}" data-name="${esc(c.id+' '+(c.name||'')+' Customer #'+c.id)}">
-    <span class="avatar">${icon('user',20)}</span><span><strong>Customer #${c.id}</strong><small>${esc(c.name||'Personal fields cleared')}</small></span>
+    <span class="avatar">${icon('user',20)}</span><span><strong>Customer #${c.id}</strong><small>${esc(c.name||'Personal fields cleared')}</small>
+    <span class="example-hint">${c.name?lessonFor(c.id)[1]:'Review the remaining account'}</span></span>
     ${c.id===view.customer?'<span class="selected">Selected</span>':icon('right',17)}</button>`).join('')}</div>
     <p class="empty" id="no-customers" hidden>No matching customer. Try another name or ID.</p>`
 }
-function details(name){
+function details(name,index=0){
   const t=data.tables.find(t=>t.name===name)
   const links=data.edges.filter(e=>e.parent===name||e.child===name)
   const lines=links.map(e=>`<div class="edge-line"><code>${esc(e.child)} (${esc(e.source.join(', '))})</code> references <code>${esc(e.parent)} (${esc(e.target.join(', '))})</code><small>ON DELETE ${esc(e.on_delete)}${e.deferrable?' · Deferrable':''}</small></div>`).join('')
-  modal(name,`${t.before===null?'<p>Outside the customer traversal. Included in the schema-wide residue scan.</p>':
-    `<div class="tools">${badge(ruleFor(t))}<span>${t.before} matched · ${t.changed} ${data.executed?'changed':'to change'}</span></div><p>${ruleText(t)}</p>`}
-    <p>Primary key · <code>${esc(t.key.join(', ')||'None')}</code></p>
+  modal(data.schema+'.'+name,`<p>${esc(descriptions[name])} · Customer #${view.customer}</p>
+    ${t.before===null?'<p>No foreign-key path to this customer. Only the schema-wide scan checks this table.</p>':
+    `<div class="tools">${badge(ruleFor(t))}<span>${t.before} matched${data.executed?' before':''} · ${t.changed} ${data.executed?'changed':'proposed'}${data.executed?' · '+t.after+' after':''}</span></div><p>${ruleText(t)}</p>`}
+    ${fieldComparison(t,index)}
     ${t.triggers.length?`<p>Enabled triggers · <code>${esc(t.triggers.join(', '))}</code></p>`:''}
     <h3>Foreign keys</h3>${lines||'<p>No foreign keys.</p>'}`)
+  dlg.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+}
+function relationLabel(id){
+  for(const [schema,site] of Object.entries(view.sites)){
+    if(Object.hasOwn(site.tables,id)) return `${esc(schema)}.${esc(site.tables[id])} <small>· ${esc(id)}</small>`
+  }
+  return esc(id)
 }
 function historyView(){
   const {ledger,proofs,chain}=historyData
@@ -273,22 +289,22 @@ function historyView(){
       return `<tr><td><button class="row-link" data-request="${i}"><code>${esc(r.id.slice(0,8))}</code></button></td><td><span class="badge ${state==='proven'?'anonymize':'skip'}">${title(state)}</span></td>
         <td>${stamp(r.received)}</td><td>${stamp(r[state])}</td><td>${small('request-'+i,'View request','right')}</td></tr>`
     }).join('')
-    return heading('Inspect requests recorded by the CLI and dashboard.',button('refresh','Refresh','refresh'))+
+    return heading('Requests from all demo websites and the CLI.',button('refresh','Refresh','refresh'))+
       `<section class="panel scroll"><table><thead><tr><th>Request ID</th><th>Status</th><th>Received</th><th>Last event</th><th></th></tr></thead><tbody>${body}</tbody></table>
       ${!body?'<p class="empty">No requests yet. Generate a plan to record one.</p>':''}</section>`
   }
   const records=proofs.map(p=>`<details class="panel proof"><summary>Proof #${p.seq} · ${stamp(p.payload.at)} · ${p.payload.tables.reduce((s,t)=>s+t.changed,0)} rows changed</summary>
     <p>Request <code>${esc(p.payload.request)}</code></p><h3>Entry hash</h3>${hashBox(p.hash)}<h3>Previous hash</h3>${hashBox(p.previous)}
-    <div class="scroll"><table><thead><tr><th>Relation ID</th><th>Action</th><th>Before</th><th>Changed</th><th>After</th></tr></thead><tbody>
-      ${p.payload.tables.map(t=>`<tr><td>${esc(t.relation)}</td><td>${badge(t.action)}</td><td>${t.before}</td><td>${t.changed}</td><td>${t.after}</td></tr>`).join('')}
+    <div class="scroll"><table><thead><tr><th>Current table · Relation ID</th><th>Action</th><th>Before</th><th>Changed</th><th>After</th></tr></thead><tbody>
+      ${p.payload.tables.map(t=>`<tr><td>${relationLabel(t.relation)}</td><td>${badge(t.action)}</td><td>${t.before}</td><td>${t.changed}</td><td>${t.after}</td></tr>`).join('')}
     </tbody></table></div></details>`).join('')
-  return heading('Verify the SHA-256 chain and inspect committed erasures.',button('refresh','Verify chain','policies','primary'))+
+  return heading('One SHA-256 chain covers all demo websites and the CLI.',button('refresh','Verify chain','policies','primary'))+
     `<div class="notice success"><div><strong>${chain[0]?'Proof chain verified':'No proof entries yet'}</strong>
     <p>${chain[0]} verified · Checked ${stamp(Date.now())}</p>${chain[0]?hashBox(chain[1]):''}</div></div>${records}`
 }
 function scanView(){
   const lines=Object.entries(residue.hits).map(([name,counts])=>`<tr><td><code>${esc(name)}</code></td><td>${counts.email}</td><td>${counts.phone}</td><td>${counts.aadhaar}</td><td>${counts.pan}</td></tr>`).join('')
-  return heading('Search every wallet table for identifier formats across all customers.',button('rescan','Run scan','scan','primary'))+
+  return heading('Search every '+brand()+' table for identifier formats across all customers.',button('rescan','Run scan','scan','primary'))+
     `<section class="panel"><div class="panel-head"><h2>Matching rows</h2><span class="sub">${stamp(residue.at)}</span></div>
     <div class="scroll"><table><thead><tr><th>Table</th><th>Email</th><th>Mobile</th><th>Aadhaar format</th><th>PAN format</th></tr></thead><tbody>${lines}</tbody></table></div>
     ${lines?'':'<p class="empty">No matching formats found.</p>'}</section><p class="info">One record can match several formats. Results include unrelated customers and unlinked tables. Review matches separately before deciding whether any further action is needed.</p>`
@@ -302,21 +318,23 @@ function display(){
   observer?.disconnect()
   zoom=1
   const key=page()
-  document.title=pages[key]+' · Erasure'
+  document.title=pages[key]+(key==='studio'?'':' · '+brand())+' · Erasure'
+  $('workspace').textContent=brand()
   for(const a of $('nav').querySelectorAll('a')){
-    if(a.hash==='#'+key) a.setAttribute('aria-current','page')
+    a.href=routeTo(a.dataset.page)
+    if(a.dataset.page===key) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   }
   const views={
-    planner, ledger:historyView, proof:historyView, scan:scanView,
+    studio, website, planner, ledger:historyView, proof:historyView, scan:scanView,
     customers:()=>heading('Choose a synthetic customer to preview their records.')+
-      `<section class="panel"><div class="panel-head"><h2>Wallet customers</h2>${search('Search name or ID')}</div>${customerList()}</section>`,
-    policies:()=>heading('Rules from the wallet policy file. Changes require a new plan.')+
+      `<section class="panel"><div class="panel-head"><h2>${brand()} customers</h2>${search('Search name or ID')}</div>${customerList()}</section>`,
+    policies:()=>heading('Rules from the '+brand()+' policy file. Changes require a new plan.')+
       `<div class="notice"><div><strong>Retention settings</strong><p>Inactivity notice · ${view.timing.notice_hours??48} hours minimum &nbsp; / &nbsp; Processing logs · ${view.timing.minimum_log_days??366} days minimum</p></div></div>`+tablePanel(true),
     graph:()=>heading('Select a table to inspect its keys, constraints and policy.',picker())+graphPanel(true)+
       `<div class="outside">Outside traversal ${data.tables.filter(t=>t.before===null).map(t=>`<button data-table="${esc(t.name)}">${esc(t.name)}</button>`).join('')||'None'}</div>`,
   }
-  $('content').innerHTML=views[key]()
+  $('content').innerHTML=(key==='studio'?'':breadcrumbs(key))+views[key]()
   if($('canvas')) graph()
 }
 async function navigate(){
@@ -325,8 +343,10 @@ async function navigate(){
   menu(false)
   $('alert').hidden=true
   window.scrollTo(0,0)
-  if(!view && !await request('preview',{customer:null})) return
   const key=page()
+  const site=location.hash.slice(1).split('/')[0]
+  const wanted=Object.hasOwn(scenarios,site)?site:data?.schema||'wallet'
+  if(data?.schema!==wanted && !await request('preview',{customer:null,site:wanted})) return
   if(['ledger','proof'].includes(key) && !await request('history')) return
   if(key==='scan'&&!residue&&!await request('scan')) return
   if(page()!==key) return navigate()
@@ -338,7 +358,7 @@ function menu(open){
 }
 function confirmDialog(execution){
   const counts=sums()
-  const summary=`<p>Customer <strong>#${view.customer}</strong> · ${scoped().length} tables · ${sumRows()} rows</p>
+  const summary=`<p>${brand()} · Customer <strong>#${view.customer}</strong> · ${scoped().length} tables · ${sumRows()} rows</p>
     <div class="mini-stats">${actions.map(a=>`<span>${badge(a)}<b>${counts[a]||0}</b></span>`).join('')}</div>`
   if(execution){
     modal('Confirm erasure',summary+`<p>This commits ${changes()} changes to the local demo. Review the plan and paste its entire SHA-256 hash below to confirm.</p>
@@ -381,12 +401,13 @@ document.addEventListener('click',async e=>{
   if(busy){ e.preventDefault(); return }
   const op=el.dataset.do
   if(el.matches('a')){ menu(false);return }
-  if(el.dataset.table||el.matches('tr[data-name]')) return details(el.dataset.table||el.dataset.name)
+  if(el.dataset.example) return openExample(el.dataset.example)
+  if(el.dataset.table||el.matches('tr[data-name]')) return details(el.dataset.table||el.dataset.name,Number(el.dataset.index||0))
   if(el.dataset.request) return requestDetails(el.dataset.request)
   if(op?.startsWith('request-')) return requestDetails(op.slice(8))
   if(el.dataset.customer){
     if(await request('preview',{customer:Number(el.dataset.customer)})){
-      if(page()==='customers') location.hash='planner'
+      if(page()==='customers') location.hash=routeTo('planner')
       else display()
     }
     return
@@ -395,12 +416,12 @@ document.addEventListener('click',async e=>{
     case 'menu': menu(!$('rail').classList.contains('open'));break
     case 'close': dlg.close();break
     case 'theme': theme(!document.documentElement.classList.contains('dark'));break
-    case 'help': modal('How Erasure works',`<p>This workspace is connected to your local PostgreSQL wallet with synthetic customer records.</p>
-      <h3>Choose a customer</h3><p>Follow foreign keys from a customer to the records that depend on it. Select any node to inspect its policy.</p>
+    case 'help': modal('How Erasure works',`<p>Each website has a separate PostgreSQL schema and policy. All customer data is synthetic.</p>
+      <h3>Choose a website and customer</h3><p>Open a customer record to see its database fields. Preview erasure to follow foreign keys and inspect each table’s policy.</p>
       <h3>Generate a plan</h3><p>Verify the request, then review each table. Any blocker prevents execution.</p>
       <h3>Confirm the exact hash</h3><p>Execution rechecks the data inside one transaction. Review the proof log and scan for unlinked identifiers afterwards.</p>`);break
     case 'choose': modal('Select customer',search('Search name or ID')+customerList());dlg.querySelector('input').focus();break
-    case 'expand':location.hash='graph';break
+    case 'expand':location.hash=routeTo('graph');break
     case 'in':case 'out':case 'reset':
       zoom=op==='reset'?1:Math.max(.5,Math.min(2,zoom+(op==='in' ? .25 : -.25)))
       $('canvas').style.zoom=zoom

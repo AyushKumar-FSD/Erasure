@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Erasure · Wallet demo</title>
+  <title>Demo studio · Erasure</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/studio.css">
   <link rel="preload" href="/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/studio.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <aside id="rail">
-    <a class="brand" href="#planner" aria-label="Erasure home">
+    <a class="brand" href="#studio" aria-label="Erasure home">
       <svg width="33" height="33" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
         <path d="M5 3h26l-5 7H0zM5 13h19l-5 7H0zM5 23h12l-5 7H0z"/>
       </svg>Erasure
@@ -29,7 +31,7 @@
   </aside>
   <main id="main" tabindex="-1">
     <div id="alert" role="alert" hidden></div>
-    <div id="content" aria-busy="true"><p class="loading">Reading the wallet schema…</p></div>
+    <div id="content" aria-busy="true"><p class="loading">Connecting to the demo websites…</p></div>
     <noscript>Enable JavaScript to use the local dashboard.</noscript>
   </main>
   <dialog aria-labelledby="dialog-title"><div id="dialog-body"></div></dialog>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 330">
+ <defs>
+  <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#cef6e5"/><stop offset="1" stop-color="#72c6ab"/></linearGradient>
+  <linearGradient id="card" x2=".9" y2=".7"><stop stop-color="#16695c"/><stop offset="1" stop-color="#053833"/></linearGradient>
+  <linearGradient id="metal" x2="1" y2="1"><stop stop-color="#e1b363"/><stop offset=".45" stop-color="#fff0b6"/><stop offset="1" stop-color="#c69a47"/></linearGradient>
+  <filter id="shadow" x="-40%" y="-40%" width="190%" height="220%"><feDropShadow dx="2" dy="17" stdDeviation="14" flood-color="#123f37" flood-opacity=".38"/></filter>
+  <clipPath id="face"><rect width="330" height="207" rx="19"/></clipPath>
+  <pattern id="lines" width="7" height="8" patternUnits="userSpaceOnUse"><path d="M0 2H7" stroke="#ecffe9" opacity=".34"/></pattern>
+  <g id="rings" fill="none" stroke="#caffef" stroke-width="1.3"><circle r="120"/><circle r="128"/><circle r="136"/><circle r="144"/><circle r="152"/><circle r="160"/><circle r="168"/><circle r="176"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h600v330H0z"/>
+ <g opacity=".6"><use href="#rings" transform="translate(5 315) scale(1.62)"/><use href="#rings" transform="translate(602 8) scale(1.52)"/></g>
+ <g transform="translate(210 14) rotate(13)" filter="url(#shadow)">
+  <rect width="320" height="199" rx="19" fill="#d9f594"/>
+  <path fill="#bce675" d="M181 0h95l-82 199H99z"/>
+  <g fill="#24634c" transform="translate(278 35)"><circle r="14"/><circle cx="-15" r="14" opacity=".6"/></g>
+ </g>
+ <g transform="translate(102 97) rotate(-10)" filter="url(#shadow)">
+  <rect width="330" height="207" rx="19" fill="url(#card)" stroke="#32796b" stroke-width="1.5"/>
+  <g clip-path="url(#face)">
+   <path d="M90 230Q260 61 370 25V251" fill="#087b68"/>
+   <g transform="translate(368 234) rotate(20) scale(1.32 1.1)" opacity=".56"><use href="#rings"/><use href="#rings" transform="scale(.64)"/><use href="#rings" transform="scale(1.52)"/></g>
+   <path fill="url(#lines)" d="M0 150Q230 97 330 -120V-130H0Z" opacity=".16"/>
+  </g>
+  <g fill="#ccff97"><path d="M24 45V20h8l7 12 7-12h8v25h-8V32l-7 11-7-11v13z"/></g>
+  <text x="64" y="43" font-family="Arial,sans-serif" font-weight="bold" letter-spacing="-1" font-size="24" fill="white">Mintline</text>
+  <rect x="25" y="85" width="46" height="34" rx="7" fill="url(#metal)"/>
+  <path stroke="#956d30" fill="none" d="M25 96h14l5-11m-5 11v11H25m14 0 5 12m27-23H58l-6-11m6 11v11h13m-13 0-6 12"/>
+  <path d="M83 98q3 4 0 8m5-12q5 8 0 16m5-20q8 12 0 24" stroke="#eafff1" fill="none" stroke-width="2" stroke-linecap="round"/>
+  <text x="24" y="175" font-family="monospace" font-size="21" letter-spacing="2" fill="#edfff7">•••• •••• 2048</text>
+  <circle cx="277" cy="168" r="16" fill="#c8f794"/><circle cx="296" cy="168" r="16" fill="#91ebc6" opacity=".84"/>
+ </g>
+</svg>

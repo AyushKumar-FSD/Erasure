@@ -32,6 +32,16 @@ def test_site_examples_and_isolation(wallet):
 
         summary = visit("shop", 201)
         assert set(summary["sites"]) == {"wallet", "shop", "travel"}
+        assert {k: len(v["tables"]) for k, v in summary["sites"].items()} == {
+            "wallet": 13, "shop": 10, "travel": 9}
+        for site, start, count in [("wallet", 101, 3), ("shop", 201, 4), ("travel", 301, 4)]:
+            for key in range(start, start + count):
+                preview = visit(site, key)
+                assert preview["record"]["schema"] == site
+                assert preview["samples"]["customers"]["rows"][0]["id"] == key
+                for table in preview["record"]["tables"]:
+                    rows = preview["samples"][table["name"]]["rows"]
+                    assert len(rows) == min(3, table["before"] or 0)
         assert summary["samples"]["orders"]["total"] == 4
         assert len(summary["samples"]["orders"]["rows"]) == 2
         assert summary["samples"]["orders"]["columns"]["contact"] == "text"
@@ -109,6 +119,8 @@ def test_dashboard(dashboard, wallet):
 
 def test_only_dashboard_files_are_served(dashboard):
     for path, expected in [("/", 200), ("/app.js", 200), ("/style.css", 200),
+                           ("/studio.js", 200), ("/studio.css", 200), ("/wallet.svg", 200),
+                           ("/shop.svg", 200), ("/travel.svg", 200), ("/shop.sql", 404),
                            ("/.demo/dsn", 404), ("/../seed.sql", 404), ("/api/execute", 404)]:
         client = HTTPConnection("127.0.0.1", dashboard, timeout=5)
         client.request("GET", path)
