@@ -1,4 +1,4 @@
-"""Loopback-only dashboard for the synthetic wallet database."""
+"""Loopback-only dashboard for the synthetic demo websites."""
 from datetime import datetime, timezone
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,12 +12,15 @@ import psycopg
 
 from erasure import Unsafe, audit, policy, report
 from erasure.executor import begin, dry_run, execute
+from erasure.plan import closure, cols, keys, match, q
 from erasure.scan import scan
-from . import prepare
+from . import SITES, prepare
 
 HERE = Path(__file__).parent
 ASSETS = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
-          "style.css": "text/css; charset=utf-8", "inter-latin-wght-normal.woff2": "font/woff2"}
+          "style.css": "text/css; charset=utf-8", "inter-latin-wght-normal.woff2": "font/woff2",
+          "studio.js": "text/javascript; charset=utf-8", "studio.css": "text/css; charset=utf-8",
+          **{f"{site}.svg": "image/svg+xml" for site in SITES}}
 ROUTES = {"preview": {"customer"}, "plan": {"customer", "verified"},
           "execute": {"customer", "hash"}, "history": set(), "scan": set()}
 
@@ -37,19 +40,54 @@ def history(db):
                                             for n, p, r, h in proofs], "chain": chain}
 
 
+def examples(db, plan, subject):
+    # Keep synthetic samples separate from the downloadable report and proof.
+    graph = plan.graph
+    rows = {}
+    with db.transaction(force_rollback=True):
+        begin(db)
+        closure(db, graph, "customers", subject)
+        for name, table in graph.tables.items():
+            target = q(graph.schema, name)
+            sample = []
+            if name in plan.counts:
+                sample = [row for row, in db.execute(
+                    f"SELECT to_jsonb(t) FROM {target} t JOIN {keys(table)} k ON {match(table)} "
+                    f"ORDER BY {cols('t', table.pk)} LIMIT 3")]
+            rows[name] = {"columns": table.columns, "required": table.required, "rows": sample,
+                          "total": db.execute(f"SELECT count(*) FROM {target}").fetchone()[0]}
+    return rows
+
+
+def directory(db):
+    sites = {}
+    for site, brand in SITES.items():
+        tables = dict(db.execute("""
+            SELECT oid, relname FROM pg_class WHERE relnamespace=to_regnamespace(%s) AND relkind='r'
+        """, (site,)))
+        if tables:
+            count = db.execute(f"SELECT count(*) FROM {q(site, 'customers')}").fetchone()[0]
+            sites[site] = {"brand": brand, "tables": tables, "customers": count}
+    return sites
+
+
 def run(db, route, body):
-    if not isinstance(body, dict) or set(body) != ROUTES[route]:
+    if not isinstance(body, dict) or set(body) - {"site"} != ROUTES[route]:
         raise Unsafe("Invalid request. Reload the dashboard and try again.")
+    site = body.get("site", "wallet")
+    if not isinstance(site, str) or site not in SITES:
+        raise Unsafe("Choose one of the listed demo websites.")
     if route == "history":
         return history(db)
     if route == "scan":
-        return {"hits": scan(db, "wallet"), "at": datetime.now(timezone.utc).isoformat()}
+        return {"hits": scan(db, site), "at": datetime.now(timezone.utc).isoformat()}
 
-    rules = policy.load(HERE / "policy.json")
-    if rules.get("schema") != "wallet" or rules.get("root") != "customers":
-        raise Unsafe("Restore the wallet customer policy before using the demo.")
+    rules = policy.load(HERE / ("policy.json" if site == "wallet" else f"{site}.json"))
+    if rules.get("schema") != site or rules.get("root") != "customers":
+        raise Unsafe("Restore the selected website's customer policy.")
+    root = q(site, "customers")
     customers = [{"id": key, "name": name} for key, name in db.execute(
-        "SELECT id, display_name FROM wallet.customers ORDER BY display_name IS NULL, id")]
+        f"SELECT id, display_name FROM {root} ORDER BY display_name IS NULL, id")]
     key = body["customer"]
     if route == "preview" and key is None and customers:
         key = customers[0]["id"]
@@ -77,16 +115,17 @@ def run(db, route, body):
         with db.transaction():
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             chain = audit.verify(db, result.proof[1] if result else None)
-        hits = scan(db, "wallet") if result else None
+        hits = scan(db, site) if result else None
         data = report.snapshot(plan, rules, result, chain, hits)
+        samples = examples(db, plan, subject)
         if route == "preview":
             data["hash"] = None
         if result:
             for customer in customers:
                 if customer["id"] == key:
-                    customer["name"] = db.execute(
-                        "SELECT display_name FROM wallet.customers WHERE id=%s", (key,)).fetchone()[0]
+                    customer["name"] = samples["customers"]["rows"][0]["display_name"]
         return {"customer": key, "customers": customers, "record": data,
+                "sites": directory(db), "samples": samples,
                 "report": report.render(data) if route != "preview" else None,
                 "timing": rules.get("timing", {}), "version": db.info.parameter_status("server_version")}
     except (Unsafe, psycopg.Error, OSError):

@@ -1,0 +1,15 @@
+{
+  "schema": "shop",
+  "root": "customers",
+  "tables": {
+    "customers": {"action": "anonymize", "columns": ["display_name", "email"]},
+    "addresses": {"action": "delete"},
+    "orders": {"action": "anonymize", "columns": ["recipient", "contact"]},
+    "line_items": {"action": "anonymize", "columns": ["gift_message"]},
+    "invoices": {"action": "retain", "reason": "Illustrative sales tax hold, TAX-11", "until": "2032-04-01"},
+    "saved_items": {"action": "delete"},
+    "reviews": {"action": "delete"},
+    "newsletter": {"action": "delete"},
+    "store_settings": {"action": "skip"}
+  }
+}

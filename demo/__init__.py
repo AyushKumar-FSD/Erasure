@@ -4,6 +4,17 @@ import psycopg
 
 from erasure.executor import initialize
 
+SITES = {"wallet": "Mintline", "shop": "Forma", "travel": "Northstay"}
+
+
+def seed_sites(db):
+    for schema in SITES:
+        if db.execute("SELECT to_regnamespace(%s)", (schema,)).fetchone()[0] is None:
+            script = "seed.sql" if schema == "wallet" else f"{schema}.sql"
+            with db.transaction():
+                db.execute(Path(__file__).with_name(script).read_text(encoding="utf8"))
+            print(f"Created the synthetic {schema} schema.")
+
 
 def prepare():
     from .server import start
@@ -15,10 +26,5 @@ def prepare():
         raise SystemExit("Expected the loopback demo database. Check .demo/dsn.")
     with psycopg.connect(dsn, autocommit=True) as db:
         initialize(db)
-        if db.execute("SELECT to_regnamespace('wallet')").fetchone()[0] is None:
-            with db.transaction():
-                db.execute(Path(__file__).with_name("seed.sql").read_text(encoding="utf8"))
-            print("Created the synthetic wallet database.")
-        else:
-            print("Reusing the existing wallet database. No records were reset.")
+        seed_sites(db)
     return dsn

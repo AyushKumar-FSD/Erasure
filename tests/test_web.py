@@ -4,7 +4,9 @@ from threading import Thread
 
 import pytest
 
-from demo.web import server
+from demo import seed_sites
+from demo.web import run, server
+from erasure import Unsafe
 from erasure.executor import initialize
 
 
@@ -19,6 +21,51 @@ def dashboard(dsn, wallet):
         finally:
             httpd.shutdown()
             thread.join()
+
+
+def test_site_examples_and_isolation(wallet):
+    initialize(wallet)
+    seed_sites(wallet)
+    try:
+        def visit(site, key, route="preview", **options):
+            return run(wallet, route, {"site": site, "customer": key, **options})
+
+        summary = visit("shop", 201)
+        assert set(summary["sites"]) == {"wallet", "shop", "travel"}
+        assert summary["samples"]["orders"]["total"] == 4
+        assert len(summary["samples"]["orders"]["rows"]) == 2
+        assert summary["samples"]["orders"]["columns"]["contact"] == "text"
+        assert not summary["samples"]["courier_export"]["rows"]
+        assert "linen+201" in json.dumps(summary["samples"])
+        with pytest.raises(Unsafe):
+            visit("../shop", 201)
+        with pytest.raises(Unsafe):
+            visit("wallet", 201)
+        blocked = visit("travel", 302, "plan", verified=True)
+        assert "minimum log retention" in " ".join(blocked["record"]["blockers"])
+        with pytest.raises(Unsafe):
+            visit("travel", 302, "execute", hash=blocked["record"]["hash"])
+        for site, key, held, removed, token in [
+                ("shop", 201, "invoices", "addresses", "linen+201"),
+                ("travel", 301, "receipts", "guests", "pine+301")]:
+            dry = visit(site, key, "plan", verified=True)
+            assert not dry["record"]["blockers"] and token not in dry["report"]
+            code = dry["record"]["hash"]
+            with pytest.raises(Unsafe):
+                visit("wallet", 101, "execute", hash=code)
+            done = visit(site, key, "execute", hash=code)
+            assert done["record"]["executed"] and token not in done["report"]
+            assert not done["samples"][removed]["rows"]
+            assert done["samples"][held]["rows"] == dry["samples"][held]["rows"]
+            assert done["samples"]["customers"]["rows"][0]["email"] is None
+            assert done["record"]["hits"] == run(wallet, "scan", {"site": site})["hits"]
+            assert not any(t["changed"] for t in visit(site, key)["record"]["tables"])
+        seed_sites(wallet)
+        assert not visit("shop", 201)["samples"]["addresses"]["rows"]
+        assert visit("wallet", 101)["samples"]["customers"]["rows"][0]["email"] is not None
+        assert visit("travel", 302)["samples"]["guests"]["rows"]
+    finally:
+        wallet.execute("DROP SCHEMA shop, travel CASCADE")
 
 
 def test_dashboard(dashboard, wallet):
