@@ -51,6 +51,12 @@ const ruleFor = t => actions.includes(t.rule.action) ? t.rule.action : 'unclassi
 const sums = () => scoped().reduce((s,t)=>{s[ruleFor(t)]=(s[ruleFor(t)]||0)+t.before;return s}, {})
 const changes = () => scoped().reduce((sum,t)=>sum+t.changed,0)
 const sumRows = () => scoped().reduce((sum,t)=>sum+t.before,0)
+function impact(){
+  if(data.blockers.length) return 'Execution blocked. No customer records have changed.'
+  const deleted=scoped().filter(t=>t.rule.action==='delete').reduce((n,t)=>n+t.changed,0)
+  const cleared=changes()-deleted
+  return `${sumRows()} linked rows · ${deleted} ${data.executed?'deleted':'to delete'} · ${cleared} ${data.executed?'anonymized':'to anonymize'} · ${sumRows()-changes()} unchanged`
+}
 
 $('nav').innerHTML=Object.entries(pages).map(([key,text])=>
   (key==='website'?'<h2 id="workspace">Workspace</h2>':key==='ledger'?'<h2>Audit</h2>':'')+
@@ -141,7 +147,7 @@ function planner(){
     notice='<div class="notice">No further changes are planned for this customer. Retained and skipped records are still listed.</div>'
   }
   if(data.blockers.length) notice+=`<div class="notice warning">${data.blockers.map(esc).join('<br>')}</div>`
-  return heading(data.executed?'Review the committed changes and verified proof.':'Select a table to compare its current and proposed values.',controls)+notice+
+  return heading(impact(),controls)+notice+
     `<div class="overview">${graphPanel()}${breakdown()}</div>`+tablePanel()
 }
 
@@ -156,7 +162,7 @@ function breakdown(){
     start+=length
     return arc
   }).join('')
-  return `<section class="panel breakdown"><div class="panel-head"><h2>Row breakdown</h2></div>
+  return `<section class="panel breakdown"><div class="panel-head"><h2>Rows by policy</h2></div>
     <div class="distribution"><div class="donut"><svg viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="73" class="ring"/>${arcs}</svg><div><strong>${total}</strong><span>${data.executed?'Rows before':'Total rows'}</span></div></div>
     <div class="legend">${list.map(a=>`<div class="${a}"><i></i><span>${title(a)}</span><b>${totals[a]||0}</b></div>`).join('')}</div></div></section>`
 }
@@ -249,7 +255,8 @@ function tablePanel(policy=false){
     <td>${badge(ruleFor(t))}</td>${policy?'':`<td class="numeric">${t.before}</td>`}
     ${!policy&&data.executed?`<td class="numeric">${t.changed}</td><td class="numeric">${t.after}</td>`:''}
     <td>${ruleText(t)}</td><td>${icon('right',16)}</td></tr>`).join('')
-  return `<section class="panel table-panel"><div class="panel-head"><h2>${policy?'Table policies':'Table actions'}</h2>
+  return `<section class="panel table-panel"><div class="panel-head"><div><h2>${policy?'Table policies':'Table actions'}</h2>
+    <small>${data.executed?'Select a table to see remaining values.':'Select a table to inspect fields and proposed changes.'}</small></div>
     <div class="filters">${search('Search tables')}<label class="select">${icon('filter',16)}<select aria-label="Filter by action" id="action">
     <option value="">All actions</option>${actions.map(a=>`<option value="${a}">${title(a)}</option>`).join('')}</select>${icon('down',15)}</label></div></div>
     <div class="scroll"><table><thead><tr><th>Table name</th><th>Action</th>${policy?'':`<th class="numeric">${data.executed?'Before':'Rows'}</th>`}
@@ -358,7 +365,8 @@ function menu(open){
 }
 function confirmDialog(execution){
   const counts=sums()
-  const summary=`<p>${brand()} · Customer <strong>#${view.customer}</strong> · ${scoped().length} tables · ${sumRows()} rows</p>
+  const summary=`<p>${brand()} · Customer <strong>#${view.customer}</strong> · ${scoped().length} tables</p>
+    <p>${impact()}</p><h3>Rows by policy</h3>
     <div class="mini-stats">${actions.map(a=>`<span>${badge(a)}<b>${counts[a]||0}</b></span>`).join('')}</div>`
   if(execution){
     modal('Confirm erasure',summary+`<p>This commits ${changes()} changes to the local demo. Review the plan and paste its entire SHA-256 hash below to confirm.</p>
@@ -400,6 +408,7 @@ document.addEventListener('click',async e=>{
   if(!el) return
   if(busy){ e.preventDefault(); return }
   const op=el.dataset.do
+  if(el.matches('.skip-link')){ e.preventDefault(); $('main').focus(); return }
   if(el.matches('a')){ menu(false);return }
   if(el.dataset.example) return openExample(el.dataset.example)
   if(el.dataset.table||el.matches('tr[data-name]')) return details(el.dataset.table||el.dataset.name,Number(el.dataset.index||0))
