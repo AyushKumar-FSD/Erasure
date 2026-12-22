@@ -1,5 +1,8 @@
 # Erasure
 
+**First time here?** Open [START-HERE.md](START-HERE.md) for Windows setup,
+the two-minute demo, a code walkthrough, GitHub upload and deployment options.
+
 Erasure plans a single subject's removal from one PostgreSQL schema. It follows
 foreign keys to dependent rows, checks a JSON policy and shows exactly which
 rows would change **by count**. Application writes require the full hash of a
