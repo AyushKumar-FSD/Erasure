@@ -3,7 +3,7 @@
 Run the [three-command quick start](README.md#three-command-quick-start) in the
 checkout. Stop at the dry run to inspect the plan before confirming anything.
 Run `uv run --no-sync python -m pytest -q` to reproduce the automated checks.
-The final local run passed 19 tests on PostgreSQL 16.2. The last section
+The latest local run passed 20 tests on PostgreSQL 16.2. The last section
 separates implementation from checks that still require a different environment.
 
 ## Engine and safety
@@ -32,6 +32,8 @@ separates implementation from checks that still require a different environment.
 | --- | --- | --- |
 | Done | Readable CLI, useful errors and empty states | Run `erasure --help` in the environment, try `--demo --key 101 --confirm wrong`, and verify an empty chain before the first execution. |
 | Done | Local website with searchable customers, a live FK graph, policy views, plan confirmation and downloadable reports | Open [the dashboard](http://127.0.0.1:8765/) after [starting it](README.md#open-the-website). Follow the browser demo in [DEMO.md](DEMO.md). |
+| Done | Three selectable demo websites with 11 customer examples and 32 tables | Open Mintline, Forma and Northstay in **Demo studio**. Run `test_site_examples_and_isolation` in `tests/test_web.py` for all customers, site boundaries, cross-site confirmation rejection and the retention blocker. |
+| Done | Field-level examples backed by PostgreSQL | Click a customer record or graph node. Check its current values, proposed changes, types, key flags and references. Compare Forma #202 and #203. Inspect the downloaded report for absence of sample values. |
 | Done | Web safety and browser checks | Run `tests/test_web.py` to test same-origin checks, asset restrictions, exact hashes, proof and repeat safety. Customer search, graph details, filters, themes, phone layout and the confirmation dialog were checked in the browser. |
 | Done | Self-contained report with interactive graph, action filter, plan, counts and chain status | Open `erasure-report.html` after each stage. Select a graph node, filter by retention and compare the proof section. The CLI test checks the embedded records. |
 | Done | Light and dark themes, restrained colours, consistent typography and spacing | Inspect `erasure/report.html` and toggle the theme. The report uses system sans and monospace faces, a compact table and a labelled SVG graph. |

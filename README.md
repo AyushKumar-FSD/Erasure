@@ -20,20 +20,31 @@ supported systems, run the following from the project directory.
 uv run --locked --python 3.12 --extra demo --extra test python -m demo.web
 ```
 
-Open [the local dashboard](http://127.0.0.1:8765/). It starts the same wallet
-database as the CLI and preserves earlier work. The planner selects the first
-customer whose personal fields are still populated. You can also search by
-name or ID in **Customers**.
+Open [Demo studio](http://127.0.0.1:8765/). Choose a website or use a guided
+example to open a particular table. Each customer view reads a different
+schema in the same local PostgreSQL database. Setup creates missing schemas
+and preserves earlier erasures. All 11 customers are fictional.
 
-1. Select a graph node to see its constraints. Filter **Table actions** to review the policy.
-2. Choose **Generate plan** after verifying the synthetic request. Previewing alone creates no ledger entry.
-3. Save the dry-run report if needed. **Review & execute** requires the complete SHA-256 hash from that plan. Pasting it enables the final button. Choosing **Execute erasure** changes the demo database.
-4. Download the proof report and inspect **Request ledger**, **Proof log** and **Residue scan**. The ledger and proof live in PostgreSQL. The current plan view and downloadable report are kept in the tab until you refresh or switch customers.
+| Website | Tables | What to demonstrate |
+| --- | ---: | --- |
+| [Mintline](http://127.0.0.1:8765/#wallet/website) | 13 | Pick 102. Open a payment and compare the memo with the amount. The accounting journal has its own hold. |
+| [Forma](http://127.0.0.1:8765/#shop/website) | 10 | Pick 201. Inspect a delivery contact and a retained invoice. Switch to 204 for a wish list without orders. |
+| [Northstay](http://127.0.0.1:8765/#travel/website) | 9 | Compare guest records for 301 with a recent enquiry for 302. The enquiry blocks execution for the configured minimum age, initially 366 days from seeding. |
+
+1. Select a customer in **Customer view**. Open a record to compare its current values with the proposed changes. **Preview erasure** opens the relationship graph. Choose a table to see its keys, column types, policy and up to three matching records. The total count covers the whole table.
+2. Previewing creates no ledger entry. **Generate plan** records the verified request and returns the plan hash. Save the dry-run report before leaving the current request.
+3. **Review & execute** requires all 64 characters of that hash. Choosing **Execute erasure** changes the local database. The tool checks the plan again before writing.
+4. Download the result and revisit **Customer view**. **Request ledger** and **Proof log** cover all three websites. The proof stores numeric relation IDs. The dashboard looks up their current table names. **Residue scan** covers all customers in the selected schema.
+
+The page keeps the active plan and downloadable report in memory. Refreshing,
+switching sites or loading another preview replaces them. Row samples appear
+only in the local dashboard. Reports and proofs omit those values.
 
 The dashboard uses Python's HTTP server on loopback and serves only the bundled
-interface. It accepts same-origin JSON requests for the synthetic wallet.
+interface. It accepts same-origin JSON requests for the three demo schemas.
 It ignores `ERASURE_DSN`. The **Policies** view is read-only. Edit
-[`demo/policy.json`](demo/policy.json) and refresh to review changed rules.
+[the wallet](demo/policy.json), [shop](demo/shop.json) or [travel](demo/travel.json)
+policy and refresh to review changed rules.
 Use the CLI for other databases or inactivity notices. There is no login.
 Other processes on this computer can reach the demo API. Keep it on a trusted
 computer and never expose this server to the network or connect production data.
@@ -59,7 +70,7 @@ is refreshed after execution. Use `--report filename.html` to keep separate
 copies. No web server, account, external fonts or network requests are needed
 to view the file.
 
-The demo has 13 tables and three fictional customers. The first run for 101
+The CLI defaults to the wallet with 13 tables and three fictional customers. The first run for 101
 finds 23 rows in 12 tables. Six journal and invoice rows stay under illustrative
 holds. One preference row is explicitly skipped. The unlinked import queue
 contains a deliberate residue. Re-running setup preserves data. Use 102 or

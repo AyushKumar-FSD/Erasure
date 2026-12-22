@@ -1,18 +1,41 @@
 # Two-minute walkthrough
 
-## Browser demo
+## Browser demo · Three websites in two minutes
 
 Double-click **Start Erasure.cmd** on Windows or use the
 [dashboard startup command](README.md#open-the-website). Leave the terminal
-open and show [Erasure](http://127.0.0.1:8765/).
+open and show [Demo studio](http://127.0.0.1:8765/). This route leaves customer
+records intact. The dry run adds a ledger entry. For a read-only rehearsal,
+stop at the verification dialog and cancel it.
 
 | Time | What to show |
 | --- | --- |
-| 0:00–0:20 | Open **Customers**. Pick 102 or 103 if 101 already has cleared fields. Explain that the preview reads the database and creates no request. |
-| 0:20–0:45 | Select **accounts** to show the two-column key, then **messages** for a self-reference and cycle. Filter the table actions to **Retain** and explain the journal hold. |
-| 0:45–1:10 | Choose **Generate plan**. Attest to the synthetic request and inspect the proposed changes. Download the report. |
-| 1:10–1:35 | Open **Review & execute**. Show how an incorrect hash keeps the button disabled. Stop here to preserve the customer. Only if you intend to change this sample, copy the reviewed hash, paste it and execute. |
-| 1:35–2:00 | Show **Proof log** and **Residue scan**. An unlinked import row demonstrates why a database transaction cannot establish total erasure. Show the existing proof if you skipped execution. |
+| 0:00–0:20 | Open **Mintline**, select **#102** and click the train payment. “Here’s a payment the customer sees. The amount stays. The personal note clears to NULL.” |
+| 0:20–0:40 | Return to **Demo studio**. Under **Guided examples**, choose **Check a recent booking enquiry**. Point to the timestamp for Northstay #302. “One recent processing event stops the whole transaction.” Close the panel to show the blocker. |
+| 0:40–1:05 | Open **Forma** from the studio and select **#201**. Click **Orbit lamp + shade**. Point to the recipient and contact. Close it, choose **Preview erasure**, then click **invoices** in the graph. “We can clear delivery details while keeping the tax invoice until the example hold expires.” |
+| 1:05–1:35 | Close the inspector. Choose **Generate plan**. If the synthetic request is verified, tick the box and generate the plan. Show the hash and download **Report**. In **Review & execute**, enter a wrong hash and show the disabled button. Cancel to keep this customer available. |
+| 1:35–2:00 | Open **Request ledger** and show the planned request. Open **Proof log**. Only committed runs have proof entries. If there is an earlier proof, expand it and point to the table names and counts. The proof is separate from the preview. |
+
+For a live erasure, use an untouched customer and review the plan first. To
+commit those changes, copy the entire hash into **Review & execute** and
+choose **Execute erasure**. Download the proof report before switching
+customers. Return to **Customer view** to show cleared fields and surviving
+records. Open **Residue scan** to explain why an unlinked export still needs
+review. The scan counts identifier formats across the whole selected schema.
+
+### Extra examples for questions
+
+| Choose | What to point out |
+| --- | --- |
+| Mintline #103 · accounts | The account key includes both the customer and the account number. |
+| Forma #202 and #203 · line_items | One gift note is already NULL. The other needs clearing. Compare matched and proposed counts. |
+| Forma #204 · saved_items | A wish list exists even with zero purchases. |
+| Northstay #301 · guests | One booking reaches two guests. Switch between row samples and compare the booking keys. |
+| Northstay #304 · alerts | An email alert can exist without a booking. |
+
+These examples describe the original seed. If a customer has already been
+erased, the website shows the remaining records. The Northstay blocker ages
+out when the recent event reaches the configured minimum log age.
 
 ## CLI alternative
 
