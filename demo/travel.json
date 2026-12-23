@@ -1,0 +1,15 @@
+{
+  "schema": "travel",
+  "root": "customers",
+  "timing": {"notice_hours": 48, "minimum_log_days": 366},
+  "tables": {
+    "customers": {"action": "anonymize", "columns": ["display_name", "email"]},
+    "bookings": {"action": "anonymize", "columns": ["contact", "special_request"]},
+    "guests": {"action": "delete"},
+    "receipts": {"action": "retain", "reason": "Illustrative booking payment hold, PAY-02", "until": "2032-01-01"},
+    "saved_stays": {"action": "delete"},
+    "alerts": {"action": "delete"},
+    "activity": {"action": "delete", "processed_at": "processed_at"},
+    "preferences": {"action": "skip"}
+  }
+}
