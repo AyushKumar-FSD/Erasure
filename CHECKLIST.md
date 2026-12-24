@@ -2,8 +2,8 @@
 
 Run the [three-command quick start](README.md#three-command-quick-start) in the
 checkout. Stop at the dry run to inspect the plan before confirming anything.
-Run `uv run --no-sync python -m pytest -q` to reproduce the automated checks.
-The latest local run passed 20 tests on PostgreSQL 16.2. The last section
+Run `uv run --locked --python 3.12 --extra demo --extra public --extra test python -m pytest -q`.
+The last section
 separates implementation from checks that still require a different environment.
 
 ## Engine and safety
@@ -45,14 +45,15 @@ separates implementation from checks that still require a different environment.
 | Done | CI configuration | Inspect `.github/workflows/test.yml`. It starts PostgreSQL 16 and runs pytest for pushes and pull requests. |
 | Done | README, three-command setup, architecture, design decisions and DPDP references | Inspect [README.md](README.md), including the official Act, Rules and commencement links. |
 | Done | Threat model, legal disclaimer and explicit coverage limits | Review the README sections on backups, replicas, logs, search indexes, processors, re-identification and proof tampering. |
-| Done | Two-minute live demonstration | Follow [DEMO.md](DEMO.md) with an unused synthetic key. |
+| Done | Browser and CLI demonstration | Follow [DEMO.md](DEMO.md) with an unused synthetic key. |
+| Done | Disposable public sessions | Run `tests/test_public.py` to check real SQL effects, visitor isolation, reset, expiry and proof verification. |
 | Done | No mocked engine, placeholders, production identifiers, application-specific table names in the engine or extra infrastructure | Inspect the SQL in `erasure/`, the synthetic seed and the integration tests. The fixed `erasure_meta` schema holds only the tool's own state. |
-| Done | Short plan first, incremental implementation, testing at each milestone | Read [PLAN.md](PLAN.md) and `git log --reverse --oneline`. Local milestone runs passed 1, 2, 5, 8, 10 and finally 17 tests. |
+| Done | Short plan first, incremental implementation, testing at each milestone | Read [the original plan](docs/development-plan.md) and `git log --reverse --oneline`. Local milestone runs passed 1, 2, 5, 8, 10 and finally 17 tests. |
 
 ## Verification still open
 
 | Status | Check | How to verify |
 | --- | --- | --- |
 | Not done | Visual inspection of the separate offline report | The browser blocked local file previews. The live dashboard was checked separately. Open downloaded report HTML locally to inspect the offline layout. JavaScript syntax and embedded data were checked. |
-| Not done | Hosted GitHub Actions run | The local repository was not published. Inspect the Actions tab after the first push. The PostgreSQL suite ran locally. |
+| Not done | Hosted deployment verification | Check the Actions run and exercise the deployed HTTPS URL from two browser profiles. |
 | Not done | Production concurrency or a million-row single-subject erase | The measured workload removes 1,000 children of one subject from a million-row table. Test the intended workload and lock durations on a staging copy before deployment. |

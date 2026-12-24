@@ -1,7 +1,8 @@
 # Erasure
 
-**First time here?** Open [START-HERE.md](START-HERE.md) for Windows setup,
-the two-minute demo, a code walkthrough, GitHub upload and deployment options.
+Start with [installation and first use](START-HERE.md), then follow the
+[browser and CLI walkthrough](DEMO.md). The [development plan](docs/development-plan.md)
+records the original milestones.
 
 Erasure plans a single subject's removal from one PostgreSQL schema. It follows
 foreign keys to dependent rows, checks a JSON policy and shows exactly which
@@ -12,6 +13,74 @@ scan.
 This is a learning project. It is not legal advice and does not make anyone
 “DPDP compliant”. Have the ownership model and retention basis reviewed before
 using any erasure tool on real records.
+
+## Private visitor demo
+
+Mintline, Forma and Northstay are fictional environments created exclusively
+for this demonstration. They have no connection to or affiliation with any
+real business or website. All customer data is synthetic.
+
+Run the following in PowerShell to try the public workflow on this computer.
+
+```powershell
+$env:ERASURE_PUBLIC_DEMO = "1"
+uv run --locked --python 3.12 --extra demo --extra public --extra test python -m demo.public
+```
+
+Open [the isolated demo](http://127.0.0.1:8766/). Each browser session gets
+a PostgreSQL database, a restricted login and all three seed schemas. Select
+Forma #201, inspect the preview and generate a plan. A verified plan records
+a request. **Review & execute** requires the exact hash and a final click.
+Check actual remaining rows, the ledger, the verified proof and residue counts.
+**Reset demo** asks for confirmation and rebuilds the session's schemas atomically,
+including its proof history. Download reports before resetting.
+
+### Deploy the visitor demo
+
+A live demo requires a Python backend and PostgreSQL. GitHub stores source and
+GitHub Pages serves static files. The [Dockerfile](Dockerfile) runs Waitress
+and PostgreSQL 16 together on one ephemeral instance. There is no external
+database to configure or pay for.
+
+1. Push the project including `Dockerfile`, `.dockerignore`, `pyproject.toml`,
+   `demo/` and `erasure/`. Review the GitHub Actions run.
+2. In Render choose **New → Web Service**, connect the repository and choose
+   **main**, **Docker**, the repository root and one **Free** instance where
+   available. Leave the image start command in place. See
+   [Render's Docker guide](https://render.com/docs/docker).
+3. Set `ERASURE_PUBLIC_DEMO=1`. Render supplies `PORT` and
+   `RENDER_EXTERNAL_HOSTNAME`. For a custom host set `ERASURE_DEMO_ORIGIN`
+   to the exact public HTTPS origin, with no path or trailing slash. Use
+   a TLS-terminating proxy that preserves Host. Keep database URLs, disks,
+   personal credentials and local database directories out of the service.
+4. Deploy and open the HTTPS URL. Confirm the **Private demo** banner.
+   Run [the isolation and reset check](DEMO.md) using two browser profiles
+   before sharing the link. A free instance can sleep and lose all sessions
+   on restart. See [Render's free service limits](https://render.com/docs/free).
+
+### Session boundaries
+
+- The hosted entry point starts PostgreSQL in a new private temporary directory
+  on loopback. It checks the cluster path. It never reads the persistent demo
+  DSN, `DATABASE_URL` or `ERASURE_DSN`. A server-created role and database
+  marker must match before serving data or accepting writes. Only generated
+  database names in this process's registry are eligible for cleanup.
+- A random HttpOnly, SameSite=Strict cookie identifies a session. Hosted
+  cookies are Secure and host-only. POSTs require the configured origin,
+  JSON and a session-bound anti-forgery token after bootstrap. The API accepts
+  fixed synthetic sites and operations. Database credentials stay server-side.
+- Tabs in one profile share their session. A per-session guard excludes
+  overlapping requests, reset and cleanup. Sessions expire after 20 minutes
+  without API activity. A 30-second sweep retires idle databases. Restarts
+  discard all sessions. A reset invalidates old plans and other tabs' tokens.
+- One process supports up to 12 sessions. Per minute the application allows
+  12 allocations including resets, 60 calls per visitor and 360 API requests
+  overall. Reset after 100 plan attempts. These limits bound a small demo.
+  Heavy traffic can exhaust capacity. Use upstream abuse protection for wider
+  exposure. Keep a single instance because session ownership is in memory.
+- The disposable proof chain lasts for one session. The demo provides no
+  durable compliance record. Browser access is anonymous, and the checkbox
+  records an operator assertion. Use only the supplied synthetic datasets.
 
 ## Open the website
 
@@ -43,7 +112,7 @@ The page keeps the active plan and downloadable report in memory. Refreshing,
 switching sites or loading another preview replaces them. Row samples appear
 only in the local dashboard. Reports and proofs omit those values.
 
-The dashboard uses Python's HTTP server on loopback and serves only the bundled
+The persistent local dashboard uses Python's HTTP server on loopback and serves only the bundled
 interface. It accepts same-origin JSON requests for the three demo schemas.
 It ignores `ERASURE_DSN`. The **Policies** view is read-only. Edit
 [the wallet](demo/policy.json), [shop](demo/shop.json) or [travel](demo/travel.json)
@@ -81,7 +150,7 @@ contains a deliberate residue. Re-running setup preserves data. Use 102 or
 `uv run --no-sync python -m demo.server stop`. Protect the ignored `.demo`
 directory, which contains the generated connection secret and database.
 
-See [the two-minute demo](DEMO.md) and [requirement checks](CHECKLIST.md).
+See [the demonstration guide](DEMO.md) and [requirement checks](CHECKLIST.md).
 
 ## Workflow
 
@@ -252,7 +321,9 @@ Keep identifying data out of configuration and downstream audit systems.
 
 ## Tests and benchmark
 
-After the first quick-start command run `uv run --no-sync python -m pytest -q`.
+After the first quick-start command run
+`uv run --locked --python 3.12 --extra demo --extra test --extra public python -m pytest -q`.
+Visitor tests start their own temporary PostgreSQL cluster.
 Tests create and drop a randomly named database on the demo server. To use
 another disposable instance, set `ERASURE_TEST_DSN` to a role with CREATEDB.
 The [CI workflow](.github/workflows/test.yml) runs the same suite on PostgreSQL
