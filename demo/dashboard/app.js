@@ -1,6 +1,8 @@
 'use strict'
 const $ = id => document.getElementById(id)
 const dlg = document.querySelector('dialog')
+const isolated = document.documentElement.hasAttribute('data-isolated')
+let session
 const icons = {
   studio:'M3 5h18v14H3z M3 10h18 M9 10v9 M6 7.5h.1',
   website:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18',
@@ -88,7 +90,23 @@ function failure(message){
   if(!dlg.open) window.scrollTo(0,0)
 }
 function connection(ok){
-  $('database').innerHTML=`<span class="db-icon">${icon('db',20)}</span><div><strong>Local demo</strong><span>${ok?'PostgreSQL '+esc(view.version.split(' ')[0]):'Disconnected'}</span></div><i class="${ok?'online':''}" title="${ok?'Connected':'Offline'}"></i>`
+  $('database').innerHTML=`<span class="db-icon">${icon('db',20)}</span><div><strong>${isolated?'Private session':'Local demo'}</strong><span>${ok?'PostgreSQL '+esc(view.version.split(' ')[0]):'Disconnected'}</span></div><i class="${ok?'online':''}" title="${ok?'Connected':'Offline'}"></i>`
+}
+async function post(route,body){
+  const headers={'Content-Type':'application/json'}
+  if(session) headers['X-Demo-CSRF']=session.csrf
+  const response=await fetch('/api/'+route,{method:'POST',headers,body:JSON.stringify(body)})
+  const answer=await response.json()
+  if(!response.ok){
+    if(response.status===503) connection(false)
+    if(isolated && [401,403].includes(response.status)){
+      session=null
+      if(dlg.open) dlg.close()
+      $('content').innerHTML=''
+    }
+    throw new Error(answer.error)
+  }
+  return answer
 }
 async function request(route,body={}){
   if(busy) return
@@ -97,13 +115,16 @@ async function request(route,body={}){
   $('content').setAttribute('aria-busy','true')
   const submit=dlg.querySelector('.primary,.danger')
   if(submit) submit.disabled=true
+  if(route==='reset') submit.textContent='Restoring…'
   try{
-    const response=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:data?.schema||'wallet',...body})})
-    const answer=await response.json()
-    if(!response.ok){
-      if(response.status===503) connection(false)
-      throw new Error(answer.error)
+    if(isolated && !session) session=await post('session',{})
+    if(route==='reset'){
+      await post('reset',{confirm:'RESET'})
+      history.replaceState(null,'','#studio')
+      location.reload()
+      return
     }
+    const answer=await post(route,{site:data?.schema||'wallet',...body})
     if(route==='history') historyData=answer
     else if(route==='scan') residue=answer
     else {
@@ -119,10 +140,11 @@ async function request(route,body={}){
     if(error instanceof TypeError) connection(false)
     if(route==='execute' && dlg.open) dlg.close()
     failure(error instanceof TypeError ? 'Connection lost. Check the request ledger before retrying.' : error.message)
-    if(!view) $('content').innerHTML='<p class="loading">Start the local demo and reload the dashboard.</p>'
+    if(!view) $('content').innerHTML='<p class="loading">Reload the dashboard to try again.</p>'
   }finally{
     busy=false
     if(submit) submit.disabled=false
+    if(route==='reset') submit.textContent='Reset my demo'
     $('content').setAttribute('aria-busy','false')
   }
 }
@@ -341,7 +363,9 @@ function display(){
     graph:()=>heading('Select a table to inspect its keys, constraints and policy.',picker())+graphPanel(true)+
       `<div class="outside">Outside traversal ${data.tables.filter(t=>t.before===null).map(t=>`<button data-table="${esc(t.name)}">${esc(t.name)}</button>`).join('')||'None'}</div>`,
   }
-  $('content').innerHTML=(key==='studio'?'':breadcrumbs(key))+views[key]()
+  const banner=isolated?`<div class="session-bar"><span>${icon('db',17)}<span><strong>Private demo</strong> · Expires after ${session.idleMinutes} minutes of inactivity</span></span>
+    ${button('ask-reset','Reset demo','refresh')}</div>`:''
+  $('content').innerHTML=banner+(key==='studio'?'':breadcrumbs(key))+views[key]()
   if($('canvas')) graph()
 }
 async function navigate(){
@@ -369,7 +393,7 @@ function confirmDialog(execution){
     <p>${impact()}</p><h3>Rows by policy</h3>
     <div class="mini-stats">${actions.map(a=>`<span>${badge(a)}<b>${counts[a]||0}</b></span>`).join('')}</div>`
   if(execution){
-    modal('Confirm erasure',summary+`<p>This commits ${changes()} changes to the local demo. Review the plan and paste its entire SHA-256 hash below to confirm.</p>
+    modal('Confirm erasure',summary+`<p>This commits ${changes()} changes to ${isolated?'your private demo database':'the local demo'}. Review the plan and paste its entire SHA-256 hash below to confirm.</p>
     ${hashBox(data.hash)}<label for="confirmation">Confirm plan hash</label>
     <input id="confirmation" spellcheck="false" autocomplete="off" maxlength="64" placeholder="Paste the 64-character hash">
     <div class="modal-actions"><button data-do="close">Cancel</button><button class="danger" data-do="execute" disabled>Execute erasure</button></div>`)
@@ -436,7 +460,15 @@ document.addEventListener('click',async e=>{
       $('canvas').style.zoom=zoom
       if(zoom===1)$('viewport').scrollTo(0,0)
       break
-    case 'reload': if(await request('preview',{customer:view?.customer??null})) await navigate(); break
+    case 'ask-reset':
+      modal('Reset your demo?',`<p>This replaces all three websites in your session with their original synthetic records. Your plans, request history and proofs will be discarded across tabs. Download any reports you want to keep first.</p>
+        <div class="modal-actions"><button data-do="close">Cancel</button><button class="danger" data-do="confirm-reset">Reset my demo</button></div>`)
+      break
+    case 'confirm-reset': if(isolated && dlg.open) await request('reset');break
+    case 'reload':
+      if(isolated && !session) location.reload()
+      else if(await request('preview',{customer:view?.customer??null})) await navigate()
+      break
     case 'generate': confirmDialog(false);break
     case 'review': confirmDialog(true);break
     case 'plan':

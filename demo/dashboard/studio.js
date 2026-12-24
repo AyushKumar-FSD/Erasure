@@ -76,11 +76,11 @@ function studio(){
       <span class="example-label">${s.lesson}<small>${brand(site)} · Customer #${s.example}</small></span>
       <code>${site}.${s.table}</code>${s.action?badge(s.action):`<span class="badge delete">${icon('retain',14)}Age check</span>`}${icon('right',17)}</button>`
   }).join('')
-  return heading('Choose a website to explore how Erasure handles a customer’s data.',button('help','How it works','help'))+
+  return heading('Choose a fictional website to explore how Erasure handles a customer’s data.',button('help','How it works','help'))+
     `<div class="gallery">${cards}</div>
     <section class="examples"><h2>Guided examples</h2><p>Jump straight to a table and compare its fields before and after a proposed erasure.</p>
     <div class="panel">${examples}</div></section>
-    <p class="local-note">${icon('db',16)} Synthetic data in local PostgreSQL. Exploring a website leaves its records unchanged.</p>`
+    <p class="local-note">${icon('db',16)} Mintline, Forma and Northstay are fictional demos using synthetic PostgreSQL records. They have no affiliation with any real business or website.</p>`
 }
 async function openExample(site){
   const s=scenarios[site]

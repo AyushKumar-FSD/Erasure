@@ -1,4 +1,13 @@
 #nav{margin-top:27px}
+.session-bar,.session-bar>span{display:flex;align-items:center;gap:10px}
+.session-bar{justify-content:space-between;margin:0 0 22px;padding:10px 14px;background:var(--soft);color:var(--dim);border-radius:10px;font-size:.855rem}
+.session-bar strong,.session-bar svg{color:var(--accent)}
+.session-bar button{flex:none;padding:8px 11px}
+@media(max-width:610px){
+  .session-bar{padding:9px;font-size:.8rem}
+  .session-bar>span>svg{display:none}
+  .session-bar button{font-size:.8rem;gap:5px;padding:8px}
+}
 #nav h2:not(:first-child){margin-top:23px}
 #nav a,.foot button{padding-block:10px}
 @media(min-width:1091px) and (max-height:780px){
