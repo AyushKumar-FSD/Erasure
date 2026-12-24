@@ -23,5 +23,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[test]"
+      - run: python -m pip install -e ".[test,demo,public]"
+      - run: python -m compileall -q demo erasure bench tests
+      - run: node --check demo/dashboard/app.js
+      - run: node --check demo/dashboard/studio.js
       - run: python -m pytest -q --tb=short
+      - name: Check hosted startup and private session creation
+        run: |
+          docker build -t erasure-demo .
+          docker run -d --name playground -p 127.0.0.1:8766:8766 -e ERASURE_PUBLIC_DEMO=1 -e ERASURE_DEMO_ORIGIN=https://demo.example erasure-demo
+          trap 'docker logs playground && docker stop playground' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 -H 'Host: demo.example' http://127.0.0.1:8766/health
+          curl -fsS -o /dev/null -H 'Host: demo.example' -H 'Origin: https://demo.example' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8766/api/session
