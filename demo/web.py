@@ -14,7 +14,7 @@ from erasure import Unsafe, audit, policy, report
 from erasure.executor import begin, dry_run, execute
 from erasure.plan import closure, cols, keys, match, q
 from erasure.scan import scan
-from . import SITES, prepare
+from . import SITES, prepare, require_demo
 
 HERE = Path(__file__).parent
 ASSETS = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
@@ -72,6 +72,7 @@ def directory(db):
 
 
 def run(db, route, body):
+    require_demo(db)
     if not isinstance(body, dict) or set(body) - {"site"} != ROUTES[route]:
         raise Unsafe("Invalid request. Reload the dashboard and try again.")
     site = body.get("site", "wallet")

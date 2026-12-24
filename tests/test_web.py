@@ -4,7 +4,7 @@ from threading import Thread
 
 import pytest
 
-from demo import seed_sites
+from demo import mark_demo, seed_sites
 from demo.web import run, server
 from erasure import Unsafe
 from erasure.executor import initialize
@@ -13,6 +13,7 @@ from erasure.executor import initialize
 @pytest.fixture
 def dashboard(dsn, wallet):
     initialize(wallet)
+    mark_demo(wallet, wallet.info.user)
     with server(dsn, 0) as httpd:
         thread = Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
@@ -25,6 +26,7 @@ def dashboard(dsn, wallet):
 
 def test_site_examples_and_isolation(wallet):
     initialize(wallet)
+    mark_demo(wallet, wallet.info.user)
     seed_sites(wallet)
     try:
         def visit(site, key, route="preview", **options):

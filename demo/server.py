@@ -2,42 +2,49 @@
 import os
 from pathlib import Path
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
-
-from pgserver._commands import POSTGRES_BIN_PATH
 
 HOME = Path(".demo").resolve()
 DATA = HOME / "cluster"
 
 
-def run(name, *args, check=True):
-    exe = name + (".exe" if os.name == "nt" else "")
-    return subprocess.run([POSTGRES_BIN_PATH / exe, "-D", DATA, *args],
+def run(name, *args, check=True, data=DATA):
+    binary = shutil.which(name) if data != DATA else None
+    if not binary:
+        from pgserver._commands import POSTGRES_BIN_PATH
+        binary = POSTGRES_BIN_PATH / (name + (".exe" if os.name == "nt" else ""))
+    return subprocess.run([binary, "-D", data, *args],
                           check=check, stdout=subprocess.DEVNULL)
 
 
-def start():
-    HOME.mkdir(mode=0o700, exist_ok=True)
-    if not (DATA / "PG_VERSION").exists():
+def start(home=HOME):
+    home.mkdir(mode=0o700, exist_ok=True)
+    data = home / "cluster"
+    if not (data / "PG_VERSION").exists():
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         password = secrets.token_hex(24)
-        secret = HOME / "cluster.pw"
+        secret = home / "cluster.pw"
         secret.write_text(password)
         try:
+            # Disposable clusters are recreated on restart. Avoid syncing the entire seed on slow disks.
+            options = ["--no-sync"] if home != HOME else []
             run("initdb", "-U", "demo", "-A", "scram-sha-256", "--pwfile", secret,
-                "--no-locale", "-E", "UTF8")
+                "--no-locale", "-E", "UTF8", *options, data=data)
         finally:
             secret.unlink(missing_ok=True)
-        (HOME / "dsn").write_text(f"postgresql://demo:{password}@127.0.0.1:{port}/postgres")
-        with (DATA / "postgresql.conf").open("a") as config:
+        (home / "dsn").write_text(f"postgresql://demo:{password}@127.0.0.1:{port}/postgres")
+        with (data / "postgresql.conf").open("a") as config:
             config.write(f"\nlisten_addresses = '127.0.0.1'\nport = {port}\nunix_socket_directories = ''\n")
-    if run("pg_ctl", "status", check=False).returncode:
-        run("pg_ctl", "-l", HOME / "postgres.log", "-w", "start")
-    return (HOME / "dsn").read_text()
+            if home != HOME:
+                config.write("shared_buffers = '24MB'\nmax_connections = 20\n")
+    if run("pg_ctl", "status", check=False, data=data).returncode:
+        run("pg_ctl", "-l", home / "postgres.log", "-w", "start", data=data)
+    return (home / "dsn").read_text()
 
 
 if __name__ == "__main__":

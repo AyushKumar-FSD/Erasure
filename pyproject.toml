@@ -15,6 +15,7 @@ erasure = "erasure.__main__:main"
 [project.optional-dependencies]
 test = ["hypothesis>=6", "pytest>=8"]
 demo = ["pgserver==0.1.4"]
+public = ["waitress>=3.0.2,<4"]
 
 [tool.setuptools]
 packages = ["erasure"]
