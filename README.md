@@ -1,5 +1,9 @@
 # Erasure
 
+**[Try the live demo](https://erasure-demo.onrender.com/)** — Explore three fictional
+websites and test erasure on your own copy of the synthetic data. The first
+visit may take about a minute while the free server starts.
+
 Start with [installation and first use](START-HERE.md), then follow the
 [browser and CLI walkthrough](DEMO.md). The [development plan](docs/development-plan.md)
 records the original milestones.
