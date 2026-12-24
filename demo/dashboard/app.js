@@ -101,6 +101,8 @@ async function post(route,body){
     if(response.status===503) connection(false)
     if(isolated && [401,403].includes(response.status)){
       session=null
+      view=data=historyData=residue=null
+      connection(false)
       if(dlg.open) dlg.close()
       $('content').innerHTML=''
     }
@@ -318,7 +320,7 @@ function historyView(){
       return `<tr><td><button class="row-link" data-request="${i}"><code>${esc(r.id.slice(0,8))}</code></button></td><td><span class="badge ${state==='proven'?'anonymize':'skip'}">${title(state)}</span></td>
         <td>${stamp(r.received)}</td><td>${stamp(r[state])}</td><td>${small('request-'+i,'View request','right')}</td></tr>`
     }).join('')
-    return heading('Requests from all demo websites and the CLI.',button('refresh','Refresh','refresh'))+
+    return heading(isolated?'Requests from all three websites in this session.':'Requests from all demo websites and the CLI.',button('refresh','Refresh','refresh'))+
       `<section class="panel scroll"><table><thead><tr><th>Request ID</th><th>Status</th><th>Received</th><th>Last event</th><th></th></tr></thead><tbody>${body}</tbody></table>
       ${!body?'<p class="empty">No requests yet. Generate a plan to record one.</p>':''}</section>`
   }
@@ -327,7 +329,7 @@ function historyView(){
     <div class="scroll"><table><thead><tr><th>Current table · Relation ID</th><th>Action</th><th>Before</th><th>Changed</th><th>After</th></tr></thead><tbody>
       ${p.payload.tables.map(t=>`<tr><td>${relationLabel(t.relation)}</td><td>${badge(t.action)}</td><td>${t.before}</td><td>${t.changed}</td><td>${t.after}</td></tr>`).join('')}
     </tbody></table></div></details>`).join('')
-  return heading('One SHA-256 chain covers all demo websites and the CLI.',button('refresh','Verify chain','policies','primary'))+
+  return heading(isolated?'One SHA-256 chain covers all three websites in this session.':'One SHA-256 chain covers all demo websites and the CLI.',button('refresh','Verify chain','policies','primary'))+
     `<div class="notice success"><div><strong>${chain[0]?'Proof chain verified':'No proof entries yet'}</strong>
     <p>${chain[0]} verified · Checked ${stamp(Date.now())}</p>${chain[0]?hashBox(chain[1]):''}</div></div>${records}`
 }
